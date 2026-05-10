@@ -9,6 +9,7 @@ function resizeCanvas() {
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.scale(dpr, dpr);
+	frame()
 }
 
 window.addEventListener("resize", resizeCanvas);
@@ -118,9 +119,79 @@ function project(p, w_cx, cy, radius)
 	return ret;
 }
 
-function sphereCirclePoint(center, angularRadius, t) {
+function asteride(center, angular_radius, color, canvas_center, canvas_radius) 
+{
+	ctx.strokeStyle = color
+		ctx.fillStyle = color
+		let high_points = []
+		let low_points = []
+		for (let i = 0; i < 128; i++)
+		{	
+			const t = 2 * Math.PI * i / 128;
+			const p = sphereCirclePoint(center, angular_radius, t);	
+			const projected_points = project(p, canvas_center.x, canvas_center.y, canvas_radius);
+			if (!projected_points) continue;
+			for (let p of projected_points)
+			{
+				if (p.hemi === "high")
+				{
+					if (high_points.length < 2) {high_points.push(p); continue;}
+					const first_dist
+						= Math.sqrt(Math.pow((p.x - high_points[0].x), 2)
+							+ Math.pow((p.y - high_points[0].y), 2));
+					const last_dist
+						= Math.sqrt(Math.pow((p.x - high_points[high_points.length - 1].x), 2)
+							+ Math.pow((p.y - high_points[high_points.length - 1].y), 2));
+					console.log(p, high_points[0], high_points[high_points.length - 1], first_dist, last_dist, first_dist < last_dist)	
+					if (first_dist < last_dist)
+						high_points.splice(0, 0, p);
+					else
+						high_points.push(p);
+				}
+				else
+				{
+					if (low_points.length < 2) {low_points.push(p); continue;}
+						const first_dist
+						= Math.pow((p.x - low_points[0].x), 2)
+							+ Math.pow((p.y - low_points[0].y), 2);
+					const last_dist
+						= Math.pow((p.x - low_points[low_points.length - 1].x), 2)
+							+ Math.pow((p.y - low_points[low_points.length - 1].y), 2);
+					if (first_dist < last_dist)
+						low_points.splice(0, 0, p);
+					else
+						low_points.push(p);
 
-    // construire une base tangentielle locale
+				}
+			}
+		}
+	console.log(high_points, low_points)
+		if (high_points.length >= 2)
+		{
+			ctx.beginPath();
+			ctx.moveTo(high_points[0].x, high_points[0].y);
+			for (let i = 1; i < high_points.length; i++)
+			{
+				ctx.lineTo(high_points[i].x, high_points[i].y);
+			}
+			ctx.stroke();
+		}
+
+		if (low_points.length >= 2)
+		{
+			ctx.beginPath();
+			ctx.moveTo(low_points[0].x, low_points[0].y);
+			for (let i = 1; i < low_points.length; i++)
+			{
+				ctx.lineTo(low_points[i].x, low_points[i].y);
+			}
+			ctx.stroke();
+		}	
+
+}
+
+function sphereCirclePoint(center, angularRadius, t)
+{
     const a = Math.abs(center.z) < 0.9
         ? {x:0, y:0, z:1}
         : {x:1, y:0, z:0};
@@ -164,7 +235,7 @@ function drawSky() {
     drawHexagon(center_x + radius, center_y, radius * 2 / Math.sqrt(3));	
 	writeCardinal(center_x + radius, center_y, radius + 5, -1);
 
-	for (let i = 0; i < 1000; i++)
+	for (let i = 0; i < 10000; i++)
 	{
 		const p = normalize({
 			x: 2 * Math.random() - 1,
@@ -176,7 +247,7 @@ function drawSky() {
 		for (let p of projected)
 		{
 			ctx.beginPath()
-			ctx.arc(p.x, p.y, Math.random(), 0, 2 + Math.PI)
+			ctx.arc(p.x, p.y, Math.pow(Math.random(), 2), 0, 2 + Math.PI)
 			ctx.fill()
 		}
 	}
@@ -253,42 +324,7 @@ function drawSky() {
 		ctx.stroke();
 	}
 
-	{
-		ctx.strokeStyle = "Maroon"
-		ctx.fillStyle = "Marron"
-		let high_points = []
-		let low_points = []
-		for (let i = 0; i < 128; i++)
-		{	
-			const t = 2 * Math.PI * i / 128;
-			const p = sphereCirclePoint(normalize({x: 1, y: 0, z: Math.cos(3 * Math.PI / 7)}), 3 * Math.PI / 7, t);	
-			const projected_points = project(p, center_x, center_y, radius);
-			if (!projected_points) continue;
-			high_points = projected_points.filter(p => p.hemi == "high").concat(high_points)	
-			low_points = projected_points.filter(p => p.hemi == "low").concat(low_points)	
-		}
-		if (high_points.length >= 2)
-		{
-			ctx.beginPath();
-			ctx.moveTo(high_points[0].x, high_points[0].y);
-			for (let i = 1; i < high_points.length; i++)
-			{
-				ctx.lineTo(high_points[i].x, high_points[i].y);
-			}
-			ctx.stroke();
-		}
-
-		if (low_points.length >= 2)
-		{
-			ctx.beginPath();
-			ctx.moveTo(low_points[0].x, low_points[0].y);
-			for (let i = 1; i < low_points.length; i++)
-			{
-				ctx.lineTo(low_points[i].x, low_points[i].y);
-			}
-			ctx.stroke();
-		}	
-	}
+	asteride(normalize({x: 1, y: 0, z: Math.cos(3 * Math.PI / 7)}), 3 * Math.PI / 7, "Cyan", {x: center_x, y: center_y}, radius);
 
 	ctx.strokeStyle = "#1B1212";
 	ctx.beginPath();
@@ -308,11 +344,6 @@ function drawSky() {
 function frame() {
     clear();
     drawSky();
-	var image = canvas.toDataURL("image/png").replace("image/png", "image/octet-stream");  // here is the most important part because if you dont replace you will get a DOM 18 exception.
-
-
-window.location.href=image;
-    // requestAnimationFrame(frame);
 }
 
 frame();
